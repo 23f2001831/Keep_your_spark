@@ -2,7 +2,8 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+// Keep only https://<ref>.supabase.co, even if a longer URL (e.g. .../rest/v1/) was pasted.
+const SUPABASE_URL = new URL(import.meta.env.VITE_SUPABASE_URL).origin;
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 // Import the supabase client like this:
