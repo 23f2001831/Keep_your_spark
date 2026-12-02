@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { EmberCursor } from '@/components/landing/EmberCursor';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Plus } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
@@ -105,6 +106,7 @@ export const Dashboard = () => {
 
   return (
     <div className="min-h-screen">
+      <EmberCursor />
       <Navbar />
 
       <main className="mx-auto max-w-5xl px-4 py-8">
