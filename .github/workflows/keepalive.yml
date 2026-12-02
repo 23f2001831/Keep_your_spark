@@ -1,0 +1,59 @@
+name: Keep alive
+
+on:
+  schedule:
+    - cron: '*/10 * * * *' # every 10 minutes (GitHub may run it a few minutes late)
+  workflow_dispatch: # "Run workflow" button for a manual run
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+env:
+  KEEPALIVE_URL: ${{ secrets.KEEPALIVE_URL }} # https://<project>.supabase.co/functions/v1/keepalive
+  CRON_SECRET: ${{ secrets.CRON_SECRET }}
+
+jobs:
+  # Supabase, Render, Railway, custom URLs: one call, the edge function does the pinging.
+  http:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping HTTP targets
+        run: |
+          curl -fsS --max-time 170 -X POST "$KEEPALIVE_URL" \
+            -H "Content-Type: application/json" \
+            -H "x-cron-secret: $CRON_SECRET" \
+            -d '{"action":"run"}'
+
+  # Streamlit and Hugging Face only count real browser visits, so open them in headless Chromium.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Ask which apps are due
+        id: due
+        run: |
+          curl -fsS --max-time 30 -X POST "$KEEPALIVE_URL" \
+            -H "Content-Type: application/json" \
+            -H "x-cron-secret: $CRON_SECRET" \
+            -d '{"action":"due-browser"}' > "$RUNNER_TEMP/due.json"
+          echo "count=$(jq '.targets | length' "$RUNNER_TEMP/due.json")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.due.outputs.count != '0'
+
+      - uses: actions/setup-python@v5
+        if: steps.due.outputs.count != '0'
+        with:
+          python-version: '3.12'
+
+      - name: Install Playwright
+        if: steps.due.outputs.count != '0'
+        run: |
+          pip install playwright==1.49.1
+          python -m playwright install --with-deps chromium
+
+      - name: Visit apps
+        if: steps.due.outputs.count != '0'
+        run: python scripts/wake_browser.py "$RUNNER_TEMP/due.json"

@@ -1,0 +1,56 @@
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Calm, light, cool-grey workspace. Colour is reserved for status. */
+@layer base {
+  :root {
+    --background: 210 17% 96%;   /* #F2F4F6 */
+    --foreground: 213 30% 13%;   /* #17202B */
+
+    --card: 0 0% 100%;
+    --card-foreground: 213 30% 13%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 213 30% 13%;
+
+    --primary: 232 60% 49%;      /* #3346C8 */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 210 20% 93%;
+    --secondary-foreground: 213 30% 13%;
+    --muted: 210 20% 93%;
+    --muted-foreground: 214 12% 43%; /* #5F6B7A */
+    --accent: 210 20% 93%;
+    --accent-foreground: 213 30% 13%;
+
+    --success: 153 78% 33%;      /* #12945A */
+    --success-foreground: 0 0% 100%;
+    --warning: 36 71% 42%;
+    --warning-foreground: 0 0% 100%;
+    --destructive: 0 62% 54%;    /* #D33F3F */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 213 18% 88%;       /* #DCE1E7 */
+    --input: 213 18% 84%;
+    --ring: 232 60% 49%;
+    --radius: 0.5rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'tnum' 1; /* numbers line up in rows */
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

@@ -1,0 +1,5 @@
+project_id = "doigjujzmrsixmgcypbb"
+
+# The function checks the user's token itself (or the cron secret for GitHub Actions).
+[functions.keepalive]
+verify_jwt = false
