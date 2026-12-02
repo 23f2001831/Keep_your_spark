@@ -1,4 +1,6 @@
-# KeepAlive
+# Keep Your Spark
+
+![Keep Your Spark](public/brand/logo-light.png)
 
 📘 Full project guide: [docs/KeepAlive-Project-Guide.pdf](docs/KeepAlive-Project-Guide.pdf)
 
@@ -49,6 +51,9 @@ src/components/TargetDialog.tsx      add/edit form (fields come from platforms.t
 src/components/TargetRow.tsx         one app row + pulse strip
 src/components/AdminPanel.tsx        trusted users + everyone who signed up
 src/components/PlanBanner.tsx        free-account limit + "ask for trusted access"
+src/components/landing/              hero lamps demo + ember mouse follower
+src/lib/brand.ts                     name, tagline, author, repo link (fill in repoUrl)
+public/brand/                        logo files (SVG + PNG); public/og.png is the link preview
 supabase/functions/keepalive/        the only server code
 supabase/migrations/                 tables + RLS
 scripts/wake_browser.py              Playwright waker for Streamlit / Hugging Face

@@ -1,41 +1,48 @@
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Calm, light, cool-grey workspace. Colour is reserved for status. */
+/*
+  Keep Your Spark — brand tokens
+  night  #0E1426  the hero and top bar: apps "sleep" at night
+  spark  #FF6A1F → gold #FFC233  the spark that keeps them awake (brand only, never for status)
+  The app itself stays light and calm so status colours stand out.
+*/
 @layer base {
   :root {
-    --background: 210 17% 96%;   /* #F2F4F6 */
-    --foreground: 213 30% 13%;   /* #17202B */
+    --background: 216 27% 97%;   /* #F4F6F9 */
+    --foreground: 224 38% 13%;   /* #151C2F */
 
     --card: 0 0% 100%;
-    --card-foreground: 213 30% 13%;
+    --card-foreground: 224 38% 13%;
     --popover: 0 0% 100%;
-    --popover-foreground: 213 30% 13%;
+    --popover-foreground: 224 38% 13%;
 
-    --primary: 232 60% 49%;      /* #3346C8 */
+    --primary: 225 41% 18%;      /* #1B2440 navy buttons */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 20% 93%;
-    --secondary-foreground: 213 30% 13%;
-    --muted: 210 20% 93%;
-    --muted-foreground: 214 12% 43%; /* #5F6B7A */
-    --accent: 210 20% 93%;
-    --accent-foreground: 213 30% 13%;
+    --secondary: 218 26% 94%;
+    --secondary-foreground: 224 38% 13%;
+    --muted: 218 26% 94%;
+    --muted-foreground: 219 14% 41%; /* #5B6578 */
+    --accent: 218 26% 94%;
+    --accent-foreground: 224 38% 13%;
 
-    --success: 153 78% 33%;      /* #12945A */
+    --night: 225 46% 10%;        /* #0E1426 */
+    --spark: 20 100% 56%;        /* #FF6A1F */
+    --spark-gold: 42 100% 60%;   /* #FFC233 */
+
+    --success: 153 78% 33%;
     --success-foreground: 0 0% 100%;
     --warning: 36 71% 42%;
     --warning-foreground: 0 0% 100%;
-    --destructive: 0 62% 54%;    /* #D33F3F */
+    --destructive: 0 62% 54%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 213 18% 88%;       /* #DCE1E7 */
-    --input: 213 18% 84%;
-    --ring: 232 60% 49%;
-    --radius: 0.5rem;
+    --border: 217 23% 89%;       /* #DDE2EA */
+    --input: 217 23% 86%;
+    --ring: 20 100% 56%;
+    --radius: 0.625rem;
   }
 
   * {
@@ -43,8 +50,8 @@
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
-    font-feature-settings: 'tnum' 1; /* numbers line up in rows */
+    @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: 'tnum' 1;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -52,5 +59,16 @@
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+@layer components {
+  /* Fraunces with its soft corners turned up: warm, not bookish. */
+  .font-display {
+    font-variation-settings: 'SOFT' 100, 'WONK' 0;
+  }
+
+  .spark-gradient {
+    background-image: linear-gradient(135deg, hsl(var(--spark)) 0%, hsl(var(--spark-gold)) 100%);
   }
 }

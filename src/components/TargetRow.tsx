@@ -21,6 +21,7 @@ import {
 import { Loader2, MoreHorizontal } from 'lucide-react';
 import { PulseStrip } from './PulseStrip';
 import { formatInterval, platformById } from '@/lib/platforms';
+import { formatNext, nextCheck, uptime } from '@/lib/stats';
 import type { Ping, Target } from '@/lib/api';
 
 interface Props {
@@ -102,6 +103,8 @@ export const TargetRow = ({ target: t, showPlatform, onPing, onEdit, onToggle, o
             {t.last_ping_at ? `Checked ${formatDistanceToNowStrict(new Date(t.last_ping_at))} ago` : 'Not checked yet'}
           </span>
           {t.last_status === 'success' && t.last_latency_ms !== null && <span>{formatMs(t.last_latency_ms)}</span>}
+          {uptime(t.pings) !== null && <span>{uptime(t.pings)}% up</span>}
+          {t.is_active && <span>Next {formatNext(nextCheck(t))}</span>}
         </div>
       </div>
 

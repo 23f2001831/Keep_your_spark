@@ -14,7 +14,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['"Instrument Sans"', 'system-ui', 'sans-serif'],
+        sans: ['"Instrument Sans Variable"', 'system-ui', 'sans-serif'],
+        display: ['"Fraunces Variable"', 'Georgia', 'serif'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -49,6 +50,11 @@ export default {
         card: {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
+        },
+        night: "hsl(var(--night))",
+        spark: {
+          DEFAULT: "hsl(var(--spark))",
+          gold: "hsl(var(--spark-gold))",
         },
         success: {
           DEFAULT: "hsl(var(--success))",

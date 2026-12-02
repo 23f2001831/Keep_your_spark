@@ -56,14 +56,19 @@ export const Login = () => {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        <Link to="/" className="mb-8 block text-center">
-          <Logo className="text-lg" />
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-night p-4">
+      <div
+        className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[640px] -translate-x-1/2 rounded-full opacity-25 blur-3xl"
+        style={{ background: 'radial-gradient(closest-side, #FF6A1F, transparent)' }}
+      />
+      <div className="relative w-full max-w-sm">
+        <Link to="/" className="mb-8 flex justify-center text-white">
+          <Logo size="lg" />
         </Link>
 
-        <div className="rounded-lg border bg-card p-6">
-          <h1 className="text-lg font-semibold">{mode === 'signin' ? 'Sign in' : 'Create an account'}</h1>
+        <div className="rounded-xl bg-card p-6 shadow-2xl shadow-black/40">
+          <h1 className="font-display text-2xl font-semibold tracking-tight">{mode === 'signin' ? 'Welcome back' : 'Create an account'}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Free accounts keep one app awake.</p>
 
           <Button variant="outline" className="mt-5 w-full" onClick={google} disabled={busy !== null}>
             {busy === 'google' ? <Loader2 className="animate-spin" /> : <GoogleIcon />}
@@ -99,11 +104,11 @@ export const Login = () => {
           </form>
         </div>
 
-        <p className="mt-4 text-center text-sm text-muted-foreground">
+        <p className="mt-5 text-center text-sm text-white/60">
           {mode === 'signin' ? 'No account yet? ' : 'Already have an account? '}
           <button
             type="button"
-            className="font-medium text-primary hover:underline"
+            className="font-medium text-spark-gold hover:underline"
             onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}
           >
             {mode === 'signin' ? 'Create one' : 'Sign in'}

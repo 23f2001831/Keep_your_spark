@@ -14,7 +14,7 @@ const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', trusted: 'Trusted', p
 export const AdminPanel = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { data, isLoading } = useQuery({ queryKey: ['admin'], queryFn: adminList });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin'], queryFn: adminList, retry: 1 });
   const [email, setEmail] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -41,6 +41,18 @@ export const AdminPanel = () => {
       setNote('');
     }
   };
+
+  if (error) {
+    return (
+      <div className="rounded-lg border border-destructive/30 bg-card p-5 text-sm">
+        <p className="font-medium text-destructive">Could not load the admin panel</p>
+        <p className="mt-1 text-muted-foreground">{(error as Error).message}</p>
+        <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
 
   if (isLoading || !data) {
     return <Loader2 className="mx-auto mt-10 h-5 w-5 animate-spin text-muted-foreground" />;

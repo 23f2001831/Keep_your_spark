@@ -9,6 +9,8 @@ import { TargetRow } from '@/components/TargetRow';
 import { TargetDialog } from '@/components/TargetDialog';
 import { PlanBanner } from '@/components/PlanBanner';
 import { AdminPanel } from '@/components/AdminPanel';
+import { SummaryStrip } from '@/components/SummaryStrip';
+import { SleepingSpark } from '@/components/SleepingSpark';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { PLATFORMS, platformById, type Platform } from '@/lib/platforms';
@@ -83,12 +85,10 @@ export const Dashboard = () => {
     );
   }
 
-  const awake = targets.filter((t) => t.is_active && t.last_status === 'success').length;
-  const failing = targets.filter((t) => t.is_active && t.last_status === 'error').length;
   const countFor = (id: string) => targets.filter((t) => t.platform === id).length;
 
   const renderList = (list: typeof targets, showPlatform: boolean) => (
-    <ul className="divide-y rounded-lg border bg-card">
+    <ul className="divide-y rounded-xl border bg-card">
       {list.map((t) => (
         <TargetRow
           key={t.id}
@@ -107,7 +107,7 @@ export const Dashboard = () => {
     <div className="min-h-screen">
       <Navbar />
 
-      <main className="mx-auto max-w-4xl px-4 py-8">
+      <main className="mx-auto max-w-5xl px-4 py-8">
         <Tabs value={tab} onValueChange={(v) => setParams(v === 'all' ? {} : { tab: v })}>
           <div className="-mx-4 overflow-x-auto border-b px-4">
             <TabsList className="h-auto gap-1 rounded-none bg-transparent p-0">
@@ -124,9 +124,10 @@ export const Dashboard = () => {
           {/* Overview */}
           <TabsContent value="all" className="mt-6">
             {targets.length === 0 ? (
-              <div className="rounded-lg border bg-card p-6">
-                <h2 className="font-semibold">Add your first app</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Pick where it is hosted.</p>
+              <div className="rounded-xl border bg-card p-6 sm:p-8">
+                <SleepingSpark />
+                <h2 className="mt-4 font-display text-2xl font-semibold tracking-tight">Nothing to keep awake yet</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Pick where your first app is hosted.</p>
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {PLATFORMS.map((p) => (
                     <Button key={p.id} variant="outline" className="justify-start" disabled={atLimit} onClick={() => setDialog({ platform: p })}>
@@ -138,16 +139,9 @@ export const Dashboard = () => {
               </div>
             ) : (
               <>
-                <p className="mb-4 text-sm text-muted-foreground">
-                  <span className="font-medium text-foreground">{awake}</span> awake
-                  {failing > 0 && (
-                    <>
-                      , <span className="font-medium text-destructive">{failing}</span> not answering
-                    </>
-                  )}
-                  . Checks run from GitHub Actions every 10 minutes.
-                </p>
-                {renderList(targets, true)}
+                <SummaryStrip targets={targets} />
+                <div className="mt-6">{renderList(targets, true)}</div>
+                <p className="mt-3 text-xs text-muted-foreground">Checks run from GitHub Actions every 10 minutes.</p>
               </>
             )}
           </TabsContent>
@@ -159,7 +153,7 @@ export const Dashboard = () => {
               <TabsContent key={p.id} value={p.id} className="mt-6">
                 <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="max-w-xl">
-                    <h2 className="text-lg font-semibold">{p.name}</h2>
+                    <h2 className="font-display text-2xl font-semibold tracking-tight">{p.name}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">{p.about}</p>
                   </div>
                   <Button className="shrink-0" disabled={atLimit} title={limitHint} onClick={() => setDialog({ platform: p })}>
@@ -170,10 +164,11 @@ export const Dashboard = () => {
                 {list.length ? (
                   renderList(list, false)
                 ) : (
-                  <p className="rounded-lg border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+                  <div className="flex flex-col items-center rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+                    <SleepingSpark className="mb-3 h-12 w-12" />
                     No {p.name === 'Other' ? 'URLs' : `${p.name} apps`} yet. Add one and it will be checked{' '}
                     {p.method === 'browser' ? 'in a real browser' : 'right away'}.
-                  </p>
+                  </div>
                 )}
               </TabsContent>
             );
@@ -202,7 +197,7 @@ export const Dashboard = () => {
 const Tab = ({ value, label, count, color }: { value: string; label: string; count: number; color?: string }) => (
   <TabsTrigger
     value={value}
-    className="relative gap-2 rounded-none border-b-2 border-transparent px-3 pb-3 pt-2 text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
+    className="relative gap-2 rounded-none border-b-2 border-transparent px-3 pb-3 pt-2 text-muted-foreground data-[state=active]:border-spark data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
   >
     {color && <span className="h-2 w-2 rounded-full" style={{ background: color }} />}
     {label}
