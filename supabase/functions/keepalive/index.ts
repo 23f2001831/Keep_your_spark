@@ -1,8 +1,14 @@
 // KeepAlive edge function — the only server code in the project.
 //
 // Called by the dashboard (signed-in user's token):
+//   { action: "me" }                your access level and app limit
 //   { action: "save", ...fields }   create or edit a target, encrypting its secret
 //   { action: "ping", id }          ping one target right now
+//
+// Called by the admin panel (admin's token):
+//   { action: "admin-list" }               trusted users + everyone who signed up
+//   { action: "admin-trust", email, note } give someone unlimited apps
+//   { action: "admin-untrust", email }     back to the free limit
 //
 // Called by GitHub Actions (x-cron-secret header):
 //   { action: "run" }               ping every HTTP target that is due
@@ -15,10 +21,11 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const CRON_SECRET = Deno.env.get('CRON_SECRET') ?? ''
 const ENCRYPTION_KEY = Deno.env.get('ENCRYPTION_KEY') ?? ''
-const ALLOWED_EMAILS = (Deno.env.get('ALLOWED_EMAILS') ?? '')
+const ADMIN_EMAILS = (Deno.env.get('ADMIN_EMAILS') ?? '')
   .split(',')
   .map((e) => e.trim().toLowerCase())
   .filter(Boolean)
+const PUBLIC_TARGET_LIMIT = Number(Deno.env.get('PUBLIC_TARGET_LIMIT') ?? 1) // apps per free account
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, serverKey(), {
   auth: { persistSession: false },
@@ -37,6 +44,8 @@ const PLATFORMS: Record<string, { method: 'http' | 'browser'; secretRequired?: b
 const TIMEOUT_MS = 45_000 // Render/Railway cold starts can take ~a minute; we retry once
 const SLACK_MS = 3 * 60_000 // GitHub cron drifts, so treat "almost due" as due
 const KEEP_HISTORY_DAYS = 14
+const BROWSER_BATCH = 12 // browser visits per run (~15 min worst case); the rest go in the next run
+const PUBLIC_PING_COOLDOWN_MS = 60_000 // free accounts: one manual "Ping now" per minute
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -65,8 +74,16 @@ Deno.serve(async (req) => {
     }
 
     const user = await requireUser(req)
-    if (body.action === 'save') return json(await saveTarget(user.id, body))
-    if (body.action === 'ping') return json(await pingOne(user.id, body.id))
+    if (body.action === 'me') return json(await describeAccount(user))
+    if (body.action === 'save') return json(await saveTarget(user, body))
+    if (body.action === 'ping') return json(await pingOne(user, body.id))
+
+    if (body.action?.startsWith('admin-')) {
+      if (user.role !== 'admin') throw new HttpError(403, 'Admins only')
+      if (body.action === 'admin-list') return json(await adminList())
+      if (body.action === 'admin-trust') return json(await trustEmail(body.email, body.note))
+      if (body.action === 'admin-untrust') return json(await untrustEmail(body.email))
+    }
     throw new HttpError(400, 'Unknown action')
   } catch (err) {
     const status = err instanceof HttpError ? err.status : 500
@@ -82,16 +99,40 @@ function requireCronSecret(req: Request) {
   if (!CRON_SECRET || !safeEqual(given, CRON_SECRET)) throw new HttpError(401, 'Invalid cron secret')
 }
 
-async function requireUser(req: Request) {
+type Role = 'admin' | 'trusted' | 'public'
+type User = { id: string; email: string; role: Role }
+
+async function requireUser(req: Request): Promise<User> {
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
   const { data } = await db.auth.getUser(token)
   if (!data.user) throw new HttpError(401, 'Please sign in again')
 
   const email = (data.user.email ?? '').toLowerCase()
-  if (ALLOWED_EMAILS.length && !ALLOWED_EMAILS.includes(email)) {
-    throw new HttpError(403, 'This account is not allowed to use this KeepAlive instance')
+  return { id: data.user.id, email, role: await roleFor(email) }
+}
+
+async function roleFor(email: string): Promise<Role> {
+  if (ADMIN_EMAILS.includes(email)) return 'admin'
+  const { data } = await db.from('trusted_users').select('email').eq('email', email).maybeSingle()
+  return data ? 'trusted' : 'public'
+}
+
+// ---------- Access level ----------
+
+async function countTargets(userId: string) {
+  const { data, error } = await db.from('targets').select('id').eq('user_id', userId)
+  if (error) throw error
+  return data.length
+}
+
+async function describeAccount(user: User) {
+  return {
+    email: user.email,
+    role: user.role,
+    limit: user.role === 'public' ? PUBLIC_TARGET_LIMIT : null, // null = no limit
+    used: await countTargets(user.id),
+    contact: ADMIN_EMAILS[0] ?? null, // where free users can ask for trusted access
   }
-  return data.user
 }
 
 // ---------- Create / edit ----------
@@ -106,7 +147,7 @@ type Target = {
   has_secret: boolean
 }
 
-async function saveTarget(userId: string, input: Record<string, unknown>) {
+async function saveTarget(user: User, input: Record<string, unknown>) {
   const platform = String(input.platform ?? '')
   const rules = PLATFORMS[platform]
   if (!rules) throw new HttpError(400, 'Unknown platform')
@@ -132,14 +173,18 @@ async function saveTarget(userId: string, input: Record<string, unknown>) {
 
   let targetId: string
   if (id) {
-    const existing = await getOwnedTarget(userId, id)
+    const existing = await getOwnedTarget(user.id, id)
     if (rules.secretRequired && !secret && !existing.has_secret) throw new HttpError(400, 'Key is required')
     const { error } = await db.from('targets').update(row).eq('id', id)
     if (error) throw error
     targetId = id
   } else {
     if (rules.secretRequired && !secret) throw new HttpError(400, 'Key is required')
-    const { data, error } = await db.from('targets').insert({ ...row, user_id: userId }).select('id').single()
+    if (user.role === 'public' && (await countTargets(user.id)) >= PUBLIC_TARGET_LIMIT) {
+      const apps = PUBLIC_TARGET_LIMIT === 1 ? '1 app' : `${PUBLIC_TARGET_LIMIT} apps`
+      throw new HttpError(403, `Free accounts can keep ${apps} awake. Ask for trusted access to add more.`)
+    }
+    const { data, error } = await db.from('targets').insert({ ...row, user_id: user.id }).select('id').single()
     if (error) throw error
     targetId = data.id
   }
@@ -174,10 +219,14 @@ async function getOwnedTarget(userId: string, id: string) {
 
 // ---------- Pinging ----------
 
-async function pingOne(userId: string, id: string) {
-  const target = await getOwnedTarget(userId, id)
+async function pingOne(user: User, id: string) {
+  const target = await getOwnedTarget(user.id, id)
   if (PLATFORMS[target.platform].method === 'browser') {
     throw new HttpError(400, 'This app is woken by the browser job in GitHub Actions')
+  }
+  // Stops a free account from turning "Ping now" into a request flood.
+  if (user.role === 'public' && target.last_ping_at && Date.now() - Date.parse(target.last_ping_at) < PUBLIC_PING_COOLDOWN_MS) {
+    throw new HttpError(429, 'Free accounts can ping once a minute. Try again shortly.')
   }
   const secrets = await loadSecrets([target])
   const result = await httpPing(target, secrets.get(target.id))
@@ -212,11 +261,16 @@ async function dueTargets(method: 'http' | 'browser'): Promise<Target[]> {
   if (error) throw error
 
   const now = Date.now()
-  return (data as Target[]).filter((t) => {
+  const due = (data as Target[]).filter((t) => {
     if (PLATFORMS[t.platform]?.method !== method) return false
     if (!t.last_ping_at) return true
     return now - Date.parse(t.last_ping_at) >= t.interval_minutes * 60_000 - SLACK_MS
   })
+  if (method === 'http') return due
+
+  // Browser visits are slow, so send the longest-waiting apps first and cap the batch.
+  const waited = (t: Target) => (t.last_ping_at ? Date.parse(t.last_ping_at) : 0)
+  return due.sort((a, b) => waited(a) - waited(b)).slice(0, BROWSER_BATCH)
 }
 
 type PingResult = { status: 'success' | 'error'; http_status: number | null; latency_ms: number; message: string | null }
@@ -322,6 +376,53 @@ async function saveBrowserReports(results: unknown) {
     saved++
   }
   return { saved }
+}
+
+// ---------- Admin panel ----------
+
+async function adminList() {
+  const [trusted, users, targets] = await Promise.all([
+    db.from('trusted_users').select('email, note, added_at').order('added_at', { ascending: false }),
+    db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    db.from('targets').select('user_id'),
+  ])
+  if (trusted.error) throw trusted.error
+  if (users.error) throw users.error
+
+  const trustedEmails = new Set(trusted.data.map((t) => t.email))
+  const apps: Record<string, number> = {}
+  for (const t of targets.data ?? []) apps[t.user_id] = (apps[t.user_id] ?? 0) + 1
+
+  const people = users.data.users
+    .map((u) => {
+      const email = (u.email ?? '').toLowerCase()
+      const role: Role = ADMIN_EMAILS.includes(email) ? 'admin' : trustedEmails.has(email) ? 'trusted' : 'public'
+      return { email, role, apps: apps[u.id] ?? 0, signed_up_at: u.created_at, last_sign_in_at: u.last_sign_in_at ?? null }
+    })
+    .sort((a, b) => Date.parse(b.signed_up_at) - Date.parse(a.signed_up_at))
+
+  return { trusted: trusted.data, users: people }
+}
+
+function cleanEmail(raw: unknown) {
+  const email = String(raw ?? '').trim().toLowerCase()
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, 'Enter a valid email address')
+  return email
+}
+
+async function trustEmail(rawEmail: unknown, rawNote: unknown) {
+  const email = cleanEmail(rawEmail)
+  const note = String(rawNote ?? '').trim().slice(0, 120) || null
+  const { error } = await db.from('trusted_users').upsert({ email, note })
+  if (error) throw error
+  return { email, role: 'trusted' }
+}
+
+async function untrustEmail(rawEmail: unknown) {
+  const email = cleanEmail(rawEmail)
+  const { error } = await db.from('trusted_users').delete().eq('email', email)
+  if (error) throw error
+  return { email, role: 'public' }
 }
 
 // ---------- Secrets (AES-256-GCM) ----------

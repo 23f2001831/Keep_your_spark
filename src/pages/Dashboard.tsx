@@ -7,10 +7,12 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TargetRow } from '@/components/TargetRow';
 import { TargetDialog } from '@/components/TargetDialog';
+import { PlanBanner } from '@/components/PlanBanner';
+import { AdminPanel } from '@/components/AdminPanel';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { PLATFORMS, platformById, type Platform } from '@/lib/platforms';
-import { deleteTarget, loadTargets, pingNow, setActive, type Target } from '@/lib/api';
+import { deleteTarget, getAccount, loadTargets, pingNow, setActive, type Target } from '@/lib/api';
 
 type DialogState = { platform: Platform; target?: Target } | null;
 
@@ -35,7 +37,15 @@ export const Dashboard = () => {
     refetchInterval: 60_000,
   });
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['targets'] });
+  // Access level: free accounts have an app limit, the admin gets the Admin tab.
+  const { data: account } = useQuery({ queryKey: ['account', user?.id], queryFn: getAccount, enabled: !!user });
+  const atLimit = !!account && account.limit !== null && account.used >= account.limit;
+  const limitHint = atLimit ? 'Free accounts are limited. Ask for trusted access to add more.' : undefined;
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['targets'] });
+    queryClient.invalidateQueries({ queryKey: ['account'] });
+  };
 
   const fail = (title: string) => (err: unknown) =>
     toast({ title, description: (err as Error).message, variant: 'destructive' });
@@ -105,8 +115,11 @@ export const Dashboard = () => {
               {PLATFORMS.map((p) => (
                 <Tab key={p.id} value={p.id} label={p.name} count={countFor(p.id)} color={p.color} />
               ))}
+              {account?.role === 'admin' && <Tab value="admin" label="Admin" count={0} />}
             </TabsList>
           </div>
+
+          {account && <PlanBanner account={account} />}
 
           {/* Overview */}
           <TabsContent value="all" className="mt-6">
@@ -116,7 +129,7 @@ export const Dashboard = () => {
                 <p className="mt-1 text-sm text-muted-foreground">Pick where it is hosted.</p>
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {PLATFORMS.map((p) => (
-                    <Button key={p.id} variant="outline" className="justify-start" onClick={() => setDialog({ platform: p })}>
+                    <Button key={p.id} variant="outline" className="justify-start" disabled={atLimit} onClick={() => setDialog({ platform: p })}>
                       <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
                       {p.name}
                     </Button>
@@ -149,7 +162,7 @@ export const Dashboard = () => {
                     <h2 className="text-lg font-semibold">{p.name}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">{p.about}</p>
                   </div>
-                  <Button className="shrink-0" onClick={() => setDialog({ platform: p })}>
+                  <Button className="shrink-0" disabled={atLimit} title={limitHint} onClick={() => setDialog({ platform: p })}>
                     <Plus />
                     Add {p.name === 'Other' ? 'URL' : 'app'}
                   </Button>
@@ -165,6 +178,11 @@ export const Dashboard = () => {
               </TabsContent>
             );
           })}
+          {account?.role === 'admin' && (
+            <TabsContent value="admin" className="mt-6">
+              <AdminPanel />
+            </TabsContent>
+          )}
         </Tabs>
       </main>
 

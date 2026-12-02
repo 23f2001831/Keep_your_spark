@@ -83,3 +83,28 @@ export async function deleteTarget(id: string) {
   const { error } = await supabase.from('targets').delete().eq('id', id);
   if (error) throw error;
 }
+
+// ---------- Access level ----------
+
+export type Role = 'admin' | 'trusted' | 'public';
+
+export interface Account {
+  email: string;
+  role: Role;
+  limit: number | null; // null = no limit
+  used: number;
+  contact: string | null; // where free users ask for trusted access
+}
+
+export const getAccount = () => callFunction<Account>({ action: 'me' });
+
+// ---------- Admin panel ----------
+
+export interface AdminData {
+  trusted: { email: string; note: string | null; added_at: string }[];
+  users: { email: string; role: Role; apps: number; signed_up_at: string; last_sign_in_at: string | null }[];
+}
+
+export const adminList = () => callFunction<AdminData>({ action: 'admin-list' });
+export const trustEmail = (email: string, note = '') => callFunction({ action: 'admin-trust', email, note });
+export const untrustEmail = (email: string) => callFunction({ action: 'admin-untrust', email });

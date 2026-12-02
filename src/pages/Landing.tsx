@@ -16,8 +16,11 @@ export const Landing = () => (
         Actions, so your models and databases are ready when someone opens them.
       </p>
       <Button size="lg" className="mt-8" asChild>
-        <Link to="/login">Sign in to start</Link>
+        <Link to="/login">Try it free</Link>
       </Button>
+      <p className="mt-3 text-sm text-muted-foreground">
+        Anyone can keep one app awake for free. Need more? Ask for trusted access from your dashboard.
+      </p>
 
       {/* The real reason this app exists: each platform's sleep rule, and what we do about it. */}
       <div className="mt-16 overflow-hidden rounded-lg border bg-card">
